@@ -1,0 +1,16 @@
+PANDUAN SINGKAT UPLOAD
+
+1. Ekstrak ZIP ini di komputer.
+2. Buat repository GitHub baru atau buka repository SISKOMAD.
+3. Upload SEMUA isi folder hasil ekstrak, bukan hanya app.py.
+4. Pastikan folder data/ dan .streamlit/ ikut di-upload. File soal.csv di folder utama juga disediakan sebagai salinan cadangan.
+5. Di Streamlit Community Cloud:
+   - Repository: repository proyek ini
+   - Branch: main
+   - Main file path: app.py
+6. Deploy.
+
+Catatan:
+- Jangan menghapus model.pkl, adaptasi.py, materi.py, penyimpanan.py, data/soal.csv, atau soal.csv.
+- Jika mengganti app.py, gunakan app.py dari paket yang sama.
+- Model di paket ini masih dilatih dari data simulasi.
