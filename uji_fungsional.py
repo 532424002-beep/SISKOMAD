@@ -1,4 +1,4 @@
-"""Pengujian fungsional otomatis prototipe (8 skenario pada proposal subbab 3.8).
+"""Pengujian fungsional otomatis prototipe (8 skenario pada proposal subbab 3.8, ditambah skenario 9: nilai akhir).
 
 Jalankan:  python uji_fungsional.py
 Keluaran : hasil/hasil_uji_fungsional.md  (tabel status untuk dimasukkan ke laporan)
@@ -196,6 +196,30 @@ def s8():
     return "Riwayat 2 siswa tercatat (kelas, tindakan, subtopik); log 40 jawaban; kemajuan dipulihkan saat masuk lagi."
 
 
+def s9():
+    # at1 (UJI001) sudah mengerjakan Modul 1 (90) dan Modul 2 (60); Modul 3 belum
+    ke_halaman(at1, "Nilai Akhir")
+    label = [m.label for m in at1.metric]
+    assert "Nilai sementara" in label and "Nilai akhir" not in label, label
+    nilai = {m.label: m.value for m in at1.metric}
+    assert nilai["Nilai sementara"] == "75.0", nilai          # (90 + 60) / 2
+    # kerjakan Modul 3 (7 benar = 70) -> nilai akhir (90 + 60 + 70) / 3 = 73.3
+    ke_halaman(at1, "Materi")
+    h3 = kerjakan(at1, 3, 7)
+    assert h3["fitur"]["skor_modul"] == 70.0
+    ke_halaman(at1, "Nilai Akhir")
+    nilai = {m.label: m.value for m in at1.metric}
+    assert nilai["Nilai akhir"] == "73.3", nilai
+    assert nilai["Modul selesai"] == "3 dari 3", nilai
+    assert nilai["Predikat"] == "Cukup baik", nilai
+    assert any("Nilai akhirmu" in x.value for x in at1.success)
+    # fungsi inti: kasus tepi
+    assert ad.hitung_nilai_akhir({})["nilai"] is None
+    assert ad.hitung_nilai_akhir({1: 100, 2: 100, 3: 100})["predikat"] == "Sangat baik"
+    assert ad.hitung_nilai_akhir({1: 50, 2: 40, 3: 30})["predikat"] == "Perlu ditingkatkan"
+    return "Nilai sementara 75,0 setelah 2 modul; setelah Modul 3 nilai akhir 73,3 (90, 60, 70), predikat Cukup baik."
+
+
 catat(1, "Membuka halaman utama dan memasukkan nama atau kode siswa", "Halaman utama tampil dan siswa dapat memulai", s1)
 catat(2, "Membuka halaman materi pada tiap modul", "Materi tiga modul tampil lengkap", s2)
 catat(3, "Mengerjakan kuis satu modul dan mengirim jawaban", "10 soal tampil, jawaban tersimpan, dan skor dihitung benar", s3)
@@ -204,6 +228,8 @@ catat(5, "Siswa dengan hasil prediksi tinggi", "Materi lanjutan dan soal tingkat
 catat(6, "Siswa dengan hasil prediksi sedang", "Paket latihan tambahan dan ringkasan materi inti ditampilkan", s6)
 catat(7, "Siswa dengan hasil prediksi rendah", "Penjelasan dasar, soal mudah, dan kuis ulang ditampilkan", s7)
 catat(8, "Membuka riwayat setelah beberapa kali mengerjakan kuis", "Skor, hasil prediksi, dan keputusan adaptasi tercatat", s8)
+
+catat(9, "Melihat nilai keseluruhan setelah mengerjakan modul", "Nilai sementara tampil sebelum semua modul selesai; nilai akhir dan predikat tampil setelah tiga modul selesai", s9)
 
 # Materi Modul 2 dan 3 (setelah terbuka) juga diperiksa tampil
 def tambahan():

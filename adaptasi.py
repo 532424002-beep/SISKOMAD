@@ -12,6 +12,13 @@ KELAS = ["rendah", "sedang", "tinggi"]
 AMBANG_SEDANG = 60   # skor < 60            -> rendah
 AMBANG_TINGGI = 80   # 60 <= skor < 80      -> sedang ; skor >= 80 -> tinggi
 FITUR = ["skor_modul", "waktu_rata", "jumlah_percobaan"]
+JUMLAH_MODUL = 3
+
+PREDIKAT = {
+    "tinggi": "Sangat baik",
+    "sedang": "Cukup baik",
+    "rendah": "Perlu ditingkatkan",
+}
 
 TINDAKAN = {
     "tinggi": "Materi lanjutan",
@@ -42,6 +49,30 @@ def label_dari_skor(skor: float) -> str:
     if skor < AMBANG_TINGGI:
         return "sedang"
     return "tinggi"
+
+
+def hitung_nilai_akhir(skor_per_modul: dict, jumlah_modul: int = JUMLAH_MODUL) -> dict:
+    """Nilai keseluruhan siswa dari skor tiap modul (skala 0-100).
+
+    skor_per_modul: {nomor_modul: skor_modul}. Pakai skor percobaan terakhir tiap modul.
+    Nilai akhir = rata-rata skor modul. Karena tiap modul berisi 10 soal, hasilnya sama dengan
+    total jawaban benar dibagi total soal. Jika belum semua modul dikerjakan, hasilnya
+    berstatus sementara (lengkap = False) dan dihitung dari modul yang sudah selesai.
+    """
+    selesai = len(skor_per_modul)
+    if selesai == 0:
+        return {"selesai": 0, "jumlah_modul": jumlah_modul, "lengkap": False, "nilai": None,
+                "predikat": None, "modul_terendah": None, "belum": list(range(1, jumlah_modul + 1))}
+    nilai = round(sum(skor_per_modul.values()) / selesai, 1)
+    return {
+        "selesai": selesai,
+        "jumlah_modul": jumlah_modul,
+        "lengkap": selesai >= jumlah_modul,
+        "nilai": nilai,
+        "predikat": PREDIKAT[label_dari_skor(nilai)],
+        "modul_terendah": min(skor_per_modul, key=lambda m: (skor_per_modul[m], m)),
+        "belum": [m for m in range(1, jumlah_modul + 1) if m not in skor_per_modul],
+    }
 
 
 # ---------------------------------------------------------------- model

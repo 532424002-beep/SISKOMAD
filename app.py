@@ -1,7 +1,7 @@
 """Prototipe sistem pembelajaran adaptif: Sistem Komputer dan Perangkat Keras (kelas X SMA).
 
 Jalankan:  streamlit run app.py
-Alur: Utama -> Materi -> Kuis -> Hasil (prediksi model) -> Rekomendasi (adaptasi)
+Alur: Utama -> Materi -> Kuis -> Hasil (prediksi model) -> Rekomendasi (adaptasi) -> Nilai Akhir
 """
 import os
 import time
@@ -20,7 +20,7 @@ os.chdir(BASE_DIR)
 
 st.set_page_config(page_title="Belajar Adaptif - Sistem Komputer", page_icon="💻", layout="wide", initial_sidebar_state="expanded")
 
-HALAMAN = ["Utama", "Materi", "Kuis", "Hasil", "Rekomendasi"]
+HALAMAN = ["Utama", "Materi", "Kuis", "Hasil", "Rekomendasi", "Nilai Akhir"]
 WAKTU_MAKS = 180  # detik; waktu menjawab per soal dibatasi agar jeda panjang tidak merusak fitur
 
 # ------------------------------------------------------------------ visual system
@@ -257,6 +257,12 @@ def bangun_hasil(modul: int, percobaan: int, jw: pd.DataFrame, kelas: str, proba
     }
 
 
+def nilai_akhir_siswa() -> dict:
+    """Nilai keseluruhan dari skor terakhir tiap modul yang sudah dikerjakan."""
+    skor = {m: h["fitur"]["skor_modul"] for m, h in st.session_state.hasil.items()}
+    return ad.hitung_nilai_akhir(skor)
+
+
 # ------------------------------------------------------------------ callback
 def pindah(halaman: str):
     st.session_state.halaman = halaman
@@ -402,15 +408,17 @@ def halaman_utama():
 
     if s.siswa:
         st.subheader(f"Selamat datang, {s.siswa}")
-        hasil = s.hasil
-        selesai = len(hasil)
-        skor = round(sum(x["fitur"]["skor_modul"] for x in hasil.values()) / selesai) if selesai else 0
+        na = nilai_akhir_siswa()
+        selesai = na["selesai"]
         c1, c2, c3 = st.columns(3)
         c1.metric("Modul selesai", f"{selesai} dari 3")
-        c2.metric("Rata-rata skor", f"{skor}%" if selesai else "Belum ada")
+        label_nilai = "Nilai akhir" if na["lengkap"] else "Nilai sementara"
+        c2.metric(label_nilai, f"{na['nilai']:.1f}" if selesai else "Belum ada")
         c3.metric("Status", "Berjalan" if selesai < 3 else "Selesai")
         st.progress(selesai / 3, text=f"Progres belajar: {selesai} dari 3 modul")
         st.button("Buka materi", on_click=pindah, args=("Materi",), key="btn_lanjut", type="primary")
+        if selesai:
+            st.button("Lihat nilai keseluruhan", on_click=pindah, args=("Nilai Akhir",), key="btn_utama_nilai")
         return
 
     kiri, kanan = st.columns([1.15, 0.85], gap="large")
@@ -512,6 +520,7 @@ def halaman_hasil():
     else:
         st.success("Semua jawabanmu benar.")
     st.button("Lihat rekomendasi belajar", on_click=pindah, args=("Rekomendasi",), key="btn_ke_rek", type="primary")
+    st.button("Lihat nilai keseluruhan", on_click=pindah, args=("Nilai Akhir",), key="btn_hasil_nilai")
 
     soal = soal_modul(m).set_index("id")
     with st.expander("Tinjau jawaban"):
@@ -568,6 +577,64 @@ def halaman_rekomendasi():
         st.button(f"Lanjut ke Modul {m+1}", on_click=buka_modul, args=(m + 1,), key="btn_lanjut_modul", type="primary")
     else:
         st.success("Kamu sudah menyelesaikan seluruh modul. Terima kasih sudah belajar.")
+        st.button("Lihat nilai akhir", on_click=pindah, args=("Nilai Akhir",), key="btn_nilai_akhir", type="primary")
+
+
+def halaman_nilai_akhir():
+    s = st.session_state
+    judul_halaman(
+        "Rangkuman capaian",
+        "Nilai keseluruhan",
+        "Gabungan skor dari ketiga modul. Nilai akhir muncul setelah semua modul selesai dikerjakan.",
+    )
+    na = nilai_akhir_siswa()
+    if na["selesai"] == 0:
+        st.info("Belum ada hasil. Kerjakan kuis minimal satu modul terlebih dahulu.")
+        st.button("Ke halaman Materi", on_click=pindah, args=("Materi",), key="ke_materi_nilai")
+        return
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Nilai akhir" if na["lengkap"] else "Nilai sementara", f"{na['nilai']:.1f}")
+    c2.metric("Predikat", na["predikat"])
+    c3.metric("Modul selesai", f"{na['selesai']} dari {na['jumlah_modul']}")
+
+    if na["lengkap"]:
+        st.success(f"Kamu sudah menyelesaikan seluruh modul. Nilai akhirmu **{na['nilai']:.1f}** dengan predikat **{na['predikat']}**.")
+    else:
+        belum = ", ".join(MATERI[m]["judul"] for m in na["belum"])
+        st.info(f"Ini nilai sementara dari {na['selesai']} modul. Nilai akhir muncul setelah modul berikut dikerjakan: {belum}.")
+
+    baris, grafik = [], {}
+    for m in range(1, na["jumlah_modul"] + 1):
+        h = s.hasil.get(m)
+        if h is None:
+            baris.append({"Modul": MATERI[m]["judul"], "Jawaban benar": "-", "Nilai": None,
+                          "Percobaan": "-", "Waktu rata-rata": "-", "Tingkat kemampuan": "Belum dikerjakan"})
+            continue
+        f = h["fitur"]
+        benar = int(h["jawaban"]["benar"].sum())
+        baris.append({"Modul": MATERI[m]["judul"], "Jawaban benar": f"{benar} dari {len(h['jawaban'])}",
+                      "Nilai": f["skor_modul"], "Percobaan": str(f["jumlah_percobaan"]),
+                      "Waktu rata-rata": f"{f['waktu_rata']:.0f} detik", "Tingkat kemampuan": h["kelas"].capitalize()})
+        grafik[f"Modul {m}"] = f["skor_modul"]
+    tabel = pd.DataFrame(baris)
+    st.markdown("#### Rincian nilai per modul")
+    st.dataframe(tabel, hide_index=True, use_container_width=True)
+    st.bar_chart(pd.Series(grafik, name="Nilai"), y_label="Nilai", x_label="Modul")
+
+    if na["selesai"] > 1:
+        m = na["modul_terendah"]
+        st.markdown(f"**Perlu diperkuat:** nilai terendah ada pada {MATERI[m]['judul']} ({grafik[f'Modul {m}']:.0f}). "
+                    "Pelajari lagi materinya atau ulangi kuis modul tersebut.")
+        st.button(f"Buka materi Modul {m}", on_click=buka_modul, args=(m,), key="btn_nilai_ke_modul")
+    st.caption("Nilai akhir = rata-rata nilai ketiga modul (setara total jawaban benar dibagi 30 soal). "
+               "Jika kamu mengulang kuis, yang dihitung adalah nilai percobaan terakhir pada modul tersebut.")
+
+    laporan = tabel.copy()
+    laporan.insert(0, "Siswa", s.siswa)
+    laporan["Nilai akhir"] = na["nilai"] if na["lengkap"] else ""
+    st.download_button("Unduh rangkuman nilai (CSV)", laporan.to_csv(index=False).encode("utf-8-sig"),
+                       file_name=f"nilai_{s.siswa}.csv", mime="text/csv", key="unduh_nilai")
 
 
 # ------------------------------------------------------------------ sidebar dan alur utama
@@ -587,6 +654,9 @@ def sidebar(paket: dict):
                 h = s.hasil.get(m)
                 status = h["kelas"] if h else ("belum dikerjakan" if m in terbuka else "terkunci")
                 st.caption(f"Modul {m}: {status}")
+            na = nilai_akhir_siswa()
+            if na["selesai"]:
+                st.caption(("Nilai akhir: " if na["lengkap"] else "Nilai sementara: ") + f"{na['nilai']:.1f}")
             st.button("Ganti siswa", on_click=keluar, key="btn_keluar")
         if paket["info"].get("sumber") == "dummy":
             st.warning("Model ini dilatih dari data simulasi untuk mencoba aplikasi. Latih ulang dengan data responden.")
@@ -606,7 +676,7 @@ def main():
         st.info("Masukkan nama atau kode siswa di halaman Utama terlebih dahulu.")
         return
     {"Utama": halaman_utama, "Materi": halaman_materi, "Kuis": halaman_kuis,
-     "Hasil": halaman_hasil, "Rekomendasi": halaman_rekomendasi}[h]()
+     "Hasil": halaman_hasil, "Rekomendasi": halaman_rekomendasi, "Nilai Akhir": halaman_nilai_akhir}[h]()
 
 
 main()
